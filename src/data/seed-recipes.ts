@@ -625,5 +625,30 @@ export const SEED_CANONICAL_RECIPES: Recipe[] = [
       'Mexa bem em fogo baixo para esquentar por igual, adicione os cubos de queijo e tampe até derreter.'
     ],
     tags: ['baião de dois', 'sobras', 'aproveitamento']
+  },
+  {
+    id: 'rec-26',
+    title: 'Massa de Pizza de Forno (Hidratação 60%)',
+    description: 'Massa clássica de pizza com 60% de hidratação, opção de sova manual ou batedeira planetária (máx. 500 g/leva) e fermentação rápida ou longa.',
+    baseYield: 2,
+    yieldUnit: 'discos médios (~410 g)',
+    prepTimeMinutes: 20,
+    cookTimeMinutes: 15,
+    isBakingRecipe: true,
+    ingredients: [
+      { id: 'ing-26-1', name: 'Farinha de Trigo', amount: 500, unit: 'g', isStaple: false, category: 'flour_grain', bakersPercentage: 100 },
+      { id: 'ing-26-2', name: 'Água', amount: 300, unit: 'g', isStaple: true, category: 'liquid', bakersPercentage: 60 },
+      { id: 'ing-26-3', name: 'Azeite', amount: 15, unit: 'g', isStaple: true, category: 'fat_oil', bakersPercentage: 3 },
+      { id: 'ing-26-4', name: 'Sal', amount: 10, unit: 'g', isStaple: true, category: 'staple_seasoning', bakersPercentage: 2 },
+      { id: 'ing-26-5', name: 'Fermento Biológico Seco', amount: 3, unit: 'g', isStaple: false, category: 'leavening', bakersPercentage: 0.6 }
+    ],
+    steps: [
+      'Misture a água e o fermento na tigela. Para fermentação rápida (~2h30), suba o fermento para 8 a 10 g por 500 g de farinha, use água morna (32 a 35 °C) e adicione 5 g de açúcar.',
+      'Sova na planetária (Mondial): faça no máximo 500 g de farinha por leva usando o batedor gancho. Misture na velocidade 1 (1 a 2 min), junte o azeite e sove na velocidade 2 a 3 por 6 a 8 min até limpar a tigela. (Na mão: sove 10 a 15 min).',
+      '1ª fermentação em bloco: unte a tigela com um fio de azeite, cubra bem com plástico (nunca pano direto) e deixe dobrar de volume em local sem vento (~1h10 na rápida, ~2h a 4h na ambiente ou 24h na geladeira).',
+      'Divida em 2 porções (~410 g cada), boleie fechando o fundo e deixe descansar cobertas com plástico por 40 min (rápida) a 2h (ambiente) para o glúten relaxar. Não sove novamente após fermentar.',
+      'Pré-aqueça o forno na temperatura máxima (250 °C+) por 20 min. Abra sobre farinha ou fubá empurrando o ar para as bordas, recheie e asse por 10 a 15 min até dourar.'
+    ],
+    tags: ['pizza', 'massa', 'panificação', 'forno']
   }
 ];

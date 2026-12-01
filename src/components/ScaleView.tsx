@@ -3,7 +3,14 @@ import { Recipe, RecipeIngredient, CustomSubstitution } from '../domain/schemas/
 import { ScaleRecipeUseCase, ScaleOptions } from '../domain/use-cases/ScaleRecipe.js';
 import { ConvertUnitsUseCase } from '../domain/use-cases/ConvertUnits.js';
 import { useWakeLock } from '../hooks/useWakeLock.js';
-import { findChemicalSubstitution, FormatDualMeasurementUseCase, DisplayMode, DualMeasurement } from '../domain/index.js';
+import {
+  findChemicalSubstitution,
+  FormatDualMeasurementUseCase,
+  DisplayMode,
+  DualMeasurement,
+  CalculateFermentationYeastUseCase
+} from '../domain/index.js';
+import { FermentationYeastPanel, formatBakersPercentDisplay } from './FermentationYeastPanel.js';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../data/database.js';
 import {
@@ -22,7 +29,10 @@ import {
   Trash2,
   Scale,
   Droplet,
-  Utensils
+  Utensils,
+  Clock,
+  AlertTriangle,
+  Wheat
 } from 'lucide-react';
 
 interface ScaleViewProps {
@@ -48,6 +58,14 @@ export const ScaleView: React.FC<ScaleViewProps> = ({ recipe, onBackToRecipes, o
   const [expandedSubId, setExpandedSubId] = useState<string | null>(null);
   // activeSubs: por ingrediente id, guarda { multiplier, newName, liquidDeltaRatio } da substituição ativa
   const [activeSubs, setActiveSubs] = useState<Record<string, { multiplier: number, newName: string, liquidDeltaRatio?: number }>>({});
+  const [dynamicYeastEnabled, setDynamicYeastEnabled] = useState<boolean>(false);
+  const [fermentationHours, setFermentationHours] = useState<number>(5);
+  const [fermentationTempC, setFermentationTempC] = useState<number>(24);
+  const [enrichedOverride, setEnrichedOverride] = useState<boolean | undefined>(undefined);
+
+  useEffect(() => {
+    setEnrichedOverride(undefined);
+  }, [recipe.id]);
 
   // Tipo unificado que normaliza ChemicalSubstitution canônica e CustomSubstitution do banco
   type UnifiedSub = {
@@ -201,13 +219,65 @@ export const ScaleView: React.FC<ScaleViewProps> = ({ recipe, onBackToRecipes, o
     return ScaleRecipeUseCase.execute(patchedRecipe, scaleOptions);
   }, [patchedRecipe, scaleOptions]);
 
-  // Peso total e por porção (para exibir na header — elimina ambiguidade de "6 porções")
+  const detectedYeast = useMemo(() => {
+    return CalculateFermentationYeastUseCase.detectRecipeBiologicalYeast(patchedRecipe);
+  }, [patchedRecipe]);
+
+  const autoDetectedEnriched = useMemo(() => {
+    return CalculateFermentationYeastUseCase.detectEnrichedDough(patchedRecipe.ingredients);
+  }, [patchedRecipe]);
+
+  // Peso exato de farinha escalada da tela atual
+  const scaledFlourGrams = useMemo(() => {
+    return scaledResult.scaledIngredients
+      .filter((ing) => CalculateFermentationYeastUseCase.isFlourIngredient(ing))
+      .reduce((sum, ing) => {
+        const conv = ConvertUnitsUseCase.execute(ing.name, ing.amount, ing.unit);
+        return sum + conv.grams.toNumber();
+      }, 0);
+  }, [scaledResult.scaledIngredients]);
+
+  const fermentationResult = useMemo(() => {
+    if (!detectedYeast || scaledFlourGrams <= 0) return null;
+    return CalculateFermentationYeastUseCase.execute({
+      flourGrams: scaledFlourGrams,
+      hours: fermentationHours,
+      temperatureC: fermentationTempC,
+      yeastType: detectedYeast.yeastType,
+      ingredients: patchedRecipe.ingredients,
+      isEnrichedDoughOverride: enrichedOverride
+    });
+  }, [
+    detectedYeast,
+    scaledFlourGrams,
+    fermentationHours,
+    fermentationTempC,
+    patchedRecipe.ingredients,
+    enrichedOverride
+  ]);
+
+  const displayedIngredients = useMemo(() => {
+    if (!dynamicYeastEnabled || !detectedYeast || !fermentationResult) {
+      return scaledResult.scaledIngredients;
+    }
+    return scaledResult.scaledIngredients.map((ing) => {
+      if (ing.id !== detectedYeast.ingredient.id) return ing;
+      return {
+        ...ing,
+        amount: Math.round(fermentationResult.yeastGrams * 100) / 100,
+        unit: 'g' as const,
+        bakersPercentage: Math.round(fermentationResult.bakersPercentage * 100) / 100
+      };
+    });
+  }, [scaledResult.scaledIngredients, dynamicYeastEnabled, detectedYeast, fermentationResult]);
+
+  // Peso total e por porção (para exibir na header, eliminando ambiguidade de rendimento)
   const totalWeightGrams = useMemo(() => {
-    return scaledResult.scaledIngredients.reduce((sum, ing) => {
+    return displayedIngredients.reduce((sum, ing) => {
       const conv = ConvertUnitsUseCase.execute(ing.name, ing.amount, ing.unit);
       return sum + conv.grams.toNumber();
     }, 0);
-  }, [scaledResult.scaledIngredients]);
+  }, [displayedIngredients]);
 
   const weightPerPortionGrams = useMemo(() => {
     const portions = scaledResult.recipe.baseYield;
@@ -430,6 +500,25 @@ export const ScaleView: React.FC<ScaleViewProps> = ({ recipe, onBackToRecipes, o
               </div>
             </div>
           </div>
+
+          {/* Calculador Dinâmico de Fermento Biológico (exclusivo p/ receitas de panificação com fermento biológico) */}
+          {detectedYeast && scaledFlourGrams > 0 && (
+            <FermentationYeastPanel
+              enabled={dynamicYeastEnabled}
+              onToggleEnabled={setDynamicYeastEnabled}
+              hours={fermentationHours}
+              onChangeHours={setFermentationHours}
+              temperatureC={fermentationTempC}
+              onChangeTemperatureC={setFermentationTempC}
+              isEnrichedOverride={enrichedOverride}
+              onChangeEnrichedOverride={setEnrichedOverride}
+              autoDetectedEnriched={autoDetectedEnriched}
+              yeastType={detectedYeast.yeastType}
+              yeastName={detectedYeast.ingredient.name}
+              flourGrams={scaledFlourGrams}
+              result={fermentationResult}
+            />
+          )}
         </div>
       </div>
 
@@ -479,13 +568,20 @@ export const ScaleView: React.FC<ScaleViewProps> = ({ recipe, onBackToRecipes, o
         </div>
 
         <div className="space-y-2">
-          {scaledResult.scaledIngredients.map((ing: RecipeIngredient) => {
+          {displayedIngredients.map((ing: RecipeIngredient) => {
             const isDone = !!checkedIngredients[ing.id];
             const originalIng = recipe.ingredients.find(o => o.id === ing.id) || ing;
+            const fixedScaledIng = scaledResult.scaledIngredients.find(s => s.id === ing.id);
             const subs = getSubsForIngredient(originalIng.name, recipe.isBakingRecipe);
             const isSubOpen = expandedSubId === ing.id;
             const measurement: DualMeasurement = FormatDualMeasurementUseCase.execute(ing, displayMode);
             const activeSubForIng = activeSubs[ing.id];
+            const isDynamicYeast = Boolean(
+              dynamicYeastEnabled &&
+                detectedYeast &&
+                fermentationResult &&
+                ing.id === detectedYeast.ingredient.id
+            );
 
             return (
               <div
@@ -493,6 +589,8 @@ export const ScaleView: React.FC<ScaleViewProps> = ({ recipe, onBackToRecipes, o
                 className={`p-3 sm:p-3.5 rounded-sm border transition ${
                   isDone
                     ? 'bg-theme-card-subtle border-theme-subtle opacity-60'
+                    : isDynamicYeast
+                    ? 'bg-theme-brand-subtle/40 border-theme-brand border-l-4 hover:border-theme-brand'
                     : 'bg-theme-card border-theme-subtle hover:border-theme-strong'
                 }`}
               >
@@ -517,6 +615,30 @@ export const ScaleView: React.FC<ScaleViewProps> = ({ recipe, onBackToRecipes, o
                           <span className="text-[10px] px-1.5 py-0.5 rounded bg-theme-card-subtle text-theme-dim border border-theme-subtle">
                             Despensa
                           </span>
+                        )}
+                        {isDynamicYeast && fermentationResult && (
+                          <>
+                            <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-theme-brand text-white font-bold">
+                              <Clock className="w-2.5 h-2.5 shrink-0" />
+                              <span>Dinâmico · {formatBakersPercentDisplay(fermentationResult.bakersPercentage)}</span>
+                            </span>
+                            {fermentationResult.isEnrichedDough && (
+                              <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 font-semibold">
+                                <Wheat className="w-2.5 h-2.5 shrink-0" />
+                                <span>Massa enriquecida</span>
+                              </span>
+                            )}
+                            {fermentationResult.warning && (
+                              <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-900 dark:text-amber-200 border border-amber-500/40 font-bold">
+                                <AlertTriangle className="w-2.5 h-2.5 shrink-0" />
+                                <span>
+                                  {fermentationResult.equivalentDryPercentage > 2.0
+                                    ? 'Teto > 2%'
+                                    : 'Piso < 0,05%'}
+                                </span>
+                              </span>
+                            )}
+                          </>
                         )}
                         {activeSubForIng && (
                           <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 font-semibold">
@@ -543,15 +665,31 @@ export const ScaleView: React.FC<ScaleViewProps> = ({ recipe, onBackToRecipes, o
 
                   <div className="text-right shrink-0 flex flex-col items-end justify-center">
                     <div className="flex items-baseline justify-end">
-                      <span className={`text-base sm:text-xl font-black text-theme-brand scale-number font-serif ${isDone ? 'line-through text-theme-dim' : ''}`} title={`${Math.round(ing.amount)} g`}>
-                        {measurement.primaryAmount}
+                      <span
+                        className={`text-base sm:text-xl font-black text-theme-brand scale-number font-serif ${isDone ? 'line-through text-theme-dim' : ''}`}
+                        title={`${isDynamicYeast && fermentationResult ? CalculateFermentationYeastUseCase.formatYeastGrams(fermentationResult.yeastGrams) : Math.round(ing.amount)} g`}
+                      >
+                        {isDynamicYeast && fermentationResult
+                          ? CalculateFermentationYeastUseCase.formatYeastGrams(
+                              fermentationResult.yeastGrams
+                            )
+                          : measurement.primaryAmount}
                       </span>
-                      <span className="text-xs text-theme-dim ml-1 font-bold font-serif">{measurement.primaryUnit}</span>
+                      <span className="text-xs text-theme-dim ml-1 font-bold font-serif">
+                        {isDynamicYeast ? 'g' : measurement.primaryUnit}
+                      </span>
                     </div>
-                    {measurement.secondaryText && (
+                    {isDynamicYeast && fermentationResult ? (
                       <span className={`text-[10px] sm:text-[11px] text-theme-muted font-serif italic ${isDone ? 'line-through opacity-60' : ''}`}>
-                        {measurement.secondaryText}
+                        {formatBakersPercentDisplay(fermentationResult.bakersPercentage)} de padeiro
+                        {fixedScaledIng ? ` (fixo: ${fixedScaledIng.amount} ${fixedScaledIng.unit})` : ''}
                       </span>
+                    ) : (
+                      measurement.secondaryText && (
+                        <span className={`text-[10px] sm:text-[11px] text-theme-muted font-serif italic ${isDone ? 'line-through opacity-60' : ''}`}>
+                          {measurement.secondaryText}
+                        </span>
+                      )
                     )}
                   </div>
                 </div>

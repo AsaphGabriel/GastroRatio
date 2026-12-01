@@ -6,6 +6,7 @@ export * from './value-objects/BakersPercentage.js';
 export * from './constants/density-table.js';
 export * from './use-cases/ConvertUnits.js';
 export * from './use-cases/CalculateBakersPercentage.js';
+export * from './use-cases/CalculateFermentationYeast.js';
 export * from './use-cases/ScaleRecipe.js';
 export * from './use-cases/FindRecipesByPantry.js';
 export * from './use-cases/SanitizeAndParseRecipe.js';

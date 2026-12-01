@@ -7,6 +7,7 @@ import {
   BakersPercentage,
   ConvertUnitsUseCase,
   CalculateBakersPercentageUseCase,
+  CalculateFermentationYeastUseCase,
   ScaleRecipeUseCase,
   FindRecipesByPantryUseCase,
   SanitizeAndParseRecipeUseCase,
@@ -477,6 +478,222 @@ describe('ChemicalSubstitutions (Substituições Físico-Químicas)', () => {
     const sub = findChemicalSubstitution('manteiga');
     assert.ok(sub);
     assert.ok(sub.ratio.includes('0.85x'));
+  });
+});
+
+describe('CalculateFermentationYeastUseCase (Fermento Biológico Dinâmico por Tempo e Temperatura)', () => {
+  test('Clima neutro (24 °C): deve atingir as âncoras de panificação em 2h, 5h, 8h e 24h na geladeira', () => {
+    const res2h = CalculateFermentationYeastUseCase.execute({
+      flourGrams: 500,
+      hours: 2,
+      temperatureC: 24,
+      yeastType: 'dry'
+    });
+    assert.equal(res2h.mode, 'ambient');
+    assert.equal(res2h.isEnrichedDough, false);
+    assert.ok(res2h.bakersPercentage >= 1.6 && res2h.bakersPercentage <= 1.8, `2h @ 24°C esperado 1.6-1.8%, obtido ${res2h.bakersPercentage}%`);
+    assert.equal(res2h.warning, undefined);
+
+    const res5h = CalculateFermentationYeastUseCase.execute({
+      flourGrams: 500,
+      hours: 5,
+      temperatureC: 24,
+      yeastType: 'dry'
+    });
+    assert.equal(res5h.mode, 'ambient');
+    assert.ok(res5h.bakersPercentage >= 0.5 && res5h.bakersPercentage <= 0.7, `5h @ 24°C esperado 0.5-0.7%, obtido ${res5h.bakersPercentage}%`);
+
+    const res8h = CalculateFermentationYeastUseCase.execute({
+      flourGrams: 500,
+      hours: 8,
+      temperatureC: 24,
+      yeastType: 'dry'
+    });
+    assert.equal(res8h.mode, 'ambient');
+    assert.ok(res8h.bakersPercentage >= 0.25 && res8h.bakersPercentage <= 0.3, `8h @ 24°C esperado 0.25-0.3%, obtido ${res8h.bakersPercentage}%`);
+
+    const resCold24h = CalculateFermentationYeastUseCase.execute({
+      flourGrams: 500,
+      hours: 24,
+      temperatureC: 5,
+      yeastType: 'dry'
+    });
+    assert.equal(resCold24h.mode, 'cold_fermentation');
+    assert.ok(resCold24h.bakersPercentage >= 0.3 && resCold24h.bakersPercentage <= 0.6, `24h @ 5°C esperado 0.3-0.6%, obtido ${resCold24h.bakersPercentage}%`);
+  });
+
+  test('Regra dos 8 °C: 32 °C exige metade do fermento de 24 °C e 16 °C exige o dobro', () => {
+    const res24 = CalculateFermentationYeastUseCase.execute({
+      flourGrams: 1000,
+      hours: 4,
+      temperatureC: 24,
+      yeastType: 'dry'
+    });
+    const res32 = CalculateFermentationYeastUseCase.execute({
+      flourGrams: 1000,
+      hours: 4,
+      temperatureC: 32,
+      yeastType: 'dry'
+    });
+    const res16 = CalculateFermentationYeastUseCase.execute({
+      flourGrams: 1000,
+      hours: 4,
+      temperatureC: 16,
+      yeastType: 'dry'
+    });
+
+    assert.ok(Math.abs(res32.bakersPercentage - res24.bakersPercentage * 0.5) < 1e-9);
+    assert.ok(Math.abs(res32.yeastGrams - res24.yeastGrams * 0.5) < 1e-9);
+    assert.ok(Math.abs(res16.bakersPercentage - res24.bakersPercentage * 2.0) < 1e-9);
+    assert.ok(Math.abs(res16.yeastGrams - res24.yeastGrams * 2.0) < 1e-9);
+  });
+
+  test('Fermento biológico fresco deve resultar em exatamente 3x o fermento seco mantendo equivalente seco', () => {
+    const dry = CalculateFermentationYeastUseCase.execute({
+      flourGrams: 600,
+      hours: 5,
+      temperatureC: 24,
+      yeastType: 'dry'
+    });
+    const fresh = CalculateFermentationYeastUseCase.execute({
+      flourGrams: 600,
+      hours: 5,
+      temperatureC: 24,
+      yeastType: 'fresh'
+    });
+
+    assert.ok(Math.abs(fresh.yeastGrams - dry.yeastGrams * 3) < 1e-9);
+    assert.ok(Math.abs(fresh.bakersPercentage - dry.bakersPercentage * 3) < 1e-9);
+    assert.ok(Math.abs(fresh.equivalentDryPercentage - dry.equivalentDryPercentage) < 1e-9);
+  });
+
+  test('Massa enriquecida (>8% açúcar + gordura sobre farinha) deve aplicar fator 1.35x e aceitar override', () => {
+    const leanIngredients = [
+      { id: '1', name: 'Farinha de Trigo', amount: 500, unit: 'g' as const, isStaple: false, category: 'flour_grain' as const },
+      { id: '2', name: 'Água', amount: 300, unit: 'g' as const, isStaple: true, category: 'liquid' as const },
+      { id: '3', name: 'Azeite', amount: 15, unit: 'g' as const, isStaple: true, category: 'fat_oil' as const }, // 3% <= 8%
+      { id: '4', name: 'Fermento Biológico Seco', amount: 3, unit: 'g' as const, isStaple: false, category: 'leavening' as const }
+    ];
+    const enrichedIngredients = [
+      { id: '1', name: 'Farinha de Trigo', amount: 500, unit: 'g' as const, isStaple: false, category: 'flour_grain' as const },
+      { id: '2', name: 'Leite', amount: 280, unit: 'g' as const, isStaple: false, category: 'liquid' as const },
+      { id: '3', name: 'Manteiga', amount: 35, unit: 'g' as const, isStaple: false, category: 'fat_oil' as const }, // 7%
+      { id: '4', name: 'Açúcar', amount: 25, unit: 'g' as const, isStaple: true, category: 'sugar_sweetener' as const }, // 5% -> total 12% > 8%
+      { id: '5', name: 'Fermento Biológico Seco', amount: 5, unit: 'g' as const, isStaple: false, category: 'leavening' as const }
+    ];
+
+    const leanRes = CalculateFermentationYeastUseCase.execute({
+      flourGrams: 500,
+      hours: 4,
+      temperatureC: 24,
+      ingredients: leanIngredients
+    });
+    const enrichedRes = CalculateFermentationYeastUseCase.execute({
+      flourGrams: 500,
+      hours: 4,
+      temperatureC: 24,
+      ingredients: enrichedIngredients
+    });
+    const overriddenRes = CalculateFermentationYeastUseCase.execute({
+      flourGrams: 500,
+      hours: 4,
+      temperatureC: 24,
+      ingredients: enrichedIngredients,
+      isEnrichedDoughOverride: false
+    });
+
+    assert.equal(leanRes.isEnrichedDough, false);
+    assert.equal(enrichedRes.isEnrichedDough, true);
+    assert.ok(Math.abs(enrichedRes.yeastGrams - leanRes.yeastGrams * 1.35) < 1e-9);
+    assert.equal(overriddenRes.isEnrichedDough, false);
+    assert.ok(Math.abs(overriddenRes.yeastGrams - leanRes.yeastGrams) < 1e-9);
+  });
+
+  test('Alertas não-bloqueantes devem sinalizar teto > 2.0% e piso < 0.05% (equivalente seco)', () => {
+    const highYeast = CalculateFermentationYeastUseCase.execute({
+      flourGrams: 500,
+      hours: 1,
+      temperatureC: 24,
+      yeastType: 'dry'
+    });
+    assert.ok(highYeast.equivalentDryPercentage > 2.0);
+    assert.ok(highYeast.warning && highYeast.warning.length > 0, 'Deve retornar alerta acima de 2.0%');
+
+    const tinyYeast = CalculateFermentationYeastUseCase.execute({
+      flourGrams: 500,
+      hours: 36,
+      temperatureC: 32,
+      yeastType: 'dry'
+    });
+    assert.ok(tinyYeast.equivalentDryPercentage < 0.05);
+    assert.ok(tinyYeast.warning && tinyYeast.warning.length > 0, 'Deve retornar alerta abaixo de 0.05%');
+  });
+
+  test('Gatilho de receita: deve aceitar fermento biológico (seco/fresco) e rejeitar fermento químico, bicarbonato, pó royal ou receitas fora de panificação', () => {
+    const baseBread = {
+      isBakingRecipe: true,
+      ingredients: [
+        { id: '1', name: 'Farinha de Trigo', amount: 500, unit: 'g' as const, isStaple: false, category: 'flour_grain' as const },
+        { id: '2', name: 'Fermento Biológico Seco', amount: 5, unit: 'g' as const, isStaple: false, category: 'leavening' as const }
+      ]
+    };
+    const detectedDry = CalculateFermentationYeastUseCase.detectRecipeBiologicalYeast(baseBread);
+    assert.ok(detectedDry);
+    assert.equal(detectedDry.yeastType, 'dry');
+
+    const freshBread = {
+      isBakingRecipe: true,
+      ingredients: [
+        { id: '1', name: 'Farinha de Trigo', amount: 500, unit: 'g' as const, isStaple: false, category: 'flour_grain' as const },
+        { id: '2', name: 'Fermento Biológico Fresco', amount: 15, unit: 'g' as const, isStaple: false, category: 'leavening' as const }
+      ]
+    };
+    const detectedFresh = CalculateFermentationYeastUseCase.detectRecipeBiologicalYeast(freshBread);
+    assert.ok(detectedFresh);
+    assert.equal(detectedFresh.yeastType, 'fresh');
+
+    const cakeChemical = {
+      isBakingRecipe: true,
+      ingredients: [
+        { id: '1', name: 'Farinha de Trigo', amount: 240, unit: 'g' as const, isStaple: false, category: 'flour_grain' as const },
+        { id: '2', name: 'Fermento Químico', amount: 12, unit: 'g' as const, isStaple: false, category: 'leavening' as const }
+      ]
+    };
+    assert.equal(CalculateFermentationYeastUseCase.detectRecipeBiologicalYeast(cakeChemical), null);
+
+    const sodaRecipe = {
+      isBakingRecipe: true,
+      ingredients: [
+        { id: '1', name: 'Farinha de Trigo', amount: 240, unit: 'g' as const, isStaple: false, category: 'flour_grain' as const },
+        { id: '2', name: 'Bicarbonato de Sódio', amount: 5, unit: 'g' as const, isStaple: false, category: 'leavening' as const },
+        { id: '3', name: 'Pó Royal', amount: 5, unit: 'g' as const, isStaple: false, category: 'leavening' as const }
+      ]
+    };
+    assert.equal(CalculateFermentationYeastUseCase.detectRecipeBiologicalYeast(sodaRecipe), null);
+
+    const nonBakingWithYeast = {
+      isBakingRecipe: false,
+      ingredients: baseBread.ingredients
+    };
+    assert.equal(CalculateFermentationYeastUseCase.detectRecipeBiologicalYeast(nonBakingWithYeast), null);
+
+    // Ingredientes com palavras 'seco' ou 'fresco' que não são fermento não devem acionar o calculador
+    const savoryBaking = {
+      isBakingRecipe: true,
+      ingredients: [
+        { id: '1', name: 'Farinha de Trigo', amount: 300, unit: 'g' as const, isStaple: false, category: 'flour_grain' as const },
+        { id: '2', name: 'Tomate Seco', amount: 80, unit: 'g' as const, isStaple: false, category: 'vegetable' as const },
+        { id: '3', name: 'Queijo Minas Fresco', amount: 120, unit: 'g' as const, isStaple: false, category: 'dairy' as const }
+      ]
+    };
+    assert.equal(CalculateFermentationYeastUseCase.detectRecipeBiologicalYeast(savoryBaking), null);
+  });
+
+  test('Formatação de pesagem para balança deve exibir 1 casa decimal abaixo de 10 g e inteiro acima', () => {
+    assert.equal(CalculateFermentationYeastUseCase.formatYeastGrams(2.56), '2.6');
+    assert.equal(CalculateFermentationYeastUseCase.formatYeastGrams(3), '3.0');
+    assert.equal(CalculateFermentationYeastUseCase.formatYeastGrams(14.3), '14');
+    assert.equal(CalculateFermentationYeastUseCase.formatYeastGrams(0.06), '0.06');
   });
 });
 

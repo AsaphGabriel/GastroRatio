@@ -1,7 +1,9 @@
 import React, { useState, useMemo } from 'react';
 import { Recipe } from '../domain/schemas/recipe.schema.js';
 import { CalculateBakersPercentageUseCase } from '../domain/use-cases/CalculateBakersPercentage.js';
-import { Droplets, ChefHat } from 'lucide-react';
+import { CalculateFermentationYeastUseCase } from '../domain/use-cases/CalculateFermentationYeast.js';
+import { Droplets, ChefHat, Clock, AlertTriangle, Wheat } from 'lucide-react';
+import { FermentationYeastPanel, formatBakersPercentDisplay } from './FermentationYeastPanel.js';
 
 interface BakersViewProps {
   recipes: Recipe[];
@@ -41,10 +43,24 @@ export const BakersView: React.FC<BakersViewProps> = ({ recipes, initialRecipe, 
   });
 
   const [adjustMode, setAdjustMode] = useState<'flour' | 'dough'>('flour');
+  const [dynamicYeastEnabled, setDynamicYeastEnabled] = useState<boolean>(false);
+  const [fermentationHours, setFermentationHours] = useState<number>(5);
+  const [fermentationTempC, setFermentationTempC] = useState<number>(24);
+  const [enrichedOverride, setEnrichedOverride] = useState<boolean | undefined>(undefined);
 
-  // Cálculo reativo de pesos escalados
-  const calculatedIngredients = useMemo(() => {
-    if (!selectedRecipe) return [];
+  const detectedYeast = useMemo(() => {
+    if (!selectedRecipe) return null;
+    return CalculateFermentationYeastUseCase.detectRecipeBiologicalYeast(selectedRecipe);
+  }, [selectedRecipe]);
+
+  const autoDetectedEnriched = useMemo(() => {
+    if (!selectedRecipe) return false;
+    return CalculateFermentationYeastUseCase.detectEnrichedDough(selectedRecipe.ingredients);
+  }, [selectedRecipe]);
+
+  // Cálculo reativo dos pesos base escalados (preserva a farinha escalada da tela atual)
+  const baseScaledIngredients = useMemo(() => {
+    if (!selectedRecipe || !baseBakersCalc) return [];
     if (adjustMode === 'flour') {
       return CalculateBakersPercentageUseCase.scaleByTargetFlour(
         selectedRecipe.ingredients,
@@ -56,13 +72,47 @@ export const BakersView: React.FC<BakersViewProps> = ({ recipes, initialRecipe, 
         targetDoughInput || 200
       );
     }
-  }, [selectedRecipe, adjustMode, targetFlourInput, targetDoughInput]);
+  }, [selectedRecipe, baseBakersCalc, adjustMode, targetFlourInput, targetDoughInput]);
 
   const currentFlourGrams = useMemo(() => {
-    return calculatedIngredients
-      .filter((i) => i.category === 'flour_grain' || i.name.toLowerCase().includes('farinha') || i.name.toLowerCase().includes('polvilho'))
+    return baseScaledIngredients
+      .filter((i) => CalculateFermentationYeastUseCase.isFlourIngredient(i))
       .reduce((sum, item) => sum + item.amount, 0);
-  }, [calculatedIngredients]);
+  }, [baseScaledIngredients]);
+
+  const fermentationResult = useMemo(() => {
+    if (!selectedRecipe || !detectedYeast || currentFlourGrams <= 0) return null;
+    return CalculateFermentationYeastUseCase.execute({
+      flourGrams: currentFlourGrams,
+      hours: fermentationHours,
+      temperatureC: fermentationTempC,
+      yeastType: detectedYeast.yeastType,
+      ingredients: selectedRecipe.ingredients,
+      isEnrichedDoughOverride: enrichedOverride
+    });
+  }, [
+    selectedRecipe,
+    detectedYeast,
+    currentFlourGrams,
+    fermentationHours,
+    fermentationTempC,
+    enrichedOverride
+  ]);
+
+  const calculatedIngredients = useMemo(() => {
+    if (!dynamicYeastEnabled || !detectedYeast || !fermentationResult) {
+      return baseScaledIngredients;
+    }
+    return baseScaledIngredients.map((ing) => {
+      if (ing.id !== detectedYeast.ingredient.id) return ing;
+      return {
+        ...ing,
+        amount: Math.round(fermentationResult.yeastGrams * 100) / 100,
+        unit: 'g' as const,
+        bakersPercentage: Math.round(fermentationResult.bakersPercentage * 100) / 100
+      };
+    });
+  }, [baseScaledIngredients, dynamicYeastEnabled, detectedYeast, fermentationResult]);
 
   const currentDoughGrams = useMemo(() => {
     return calculatedIngredients.reduce((sum, item) => sum + item.amount, 0);
@@ -102,9 +152,14 @@ export const BakersView: React.FC<BakersViewProps> = ({ recipes, initialRecipe, 
               if (found) {
                 // Reset mode to 'flour' upon new selection
                 setAdjustMode('flour');
-                const calc = CalculateBakersPercentageUseCase.execute(found.ingredients);
-                setTargetFlourInput(calc.totalFlourGrams.toNumber());
-                setTargetDoughInput(calc.totalDoughGrams.toNumber());
+                setEnrichedOverride(undefined);
+                try {
+                  const calc = CalculateBakersPercentageUseCase.execute(found.ingredients);
+                  setTargetFlourInput(calc.totalFlourGrams.toNumber());
+                  setTargetDoughInput(calc.totalDoughGrams.toNumber());
+                } catch {
+                  // Mantém valores atuais caso a receita não possua farinha base
+                }
               }
             }}
             className="bg-theme-card-subtle border border-theme-subtle rounded-sm px-3 py-2 text-xs text-theme-main focus:outline-none focus:border-theme-brand font-serif font-semibold shadow-sm"
@@ -203,6 +258,25 @@ export const BakersView: React.FC<BakersViewProps> = ({ recipes, initialRecipe, 
             </div>
           </div>
         </div>
+
+        {/* Calculador Dinâmico de Fermento Biológico (exclusivo p/ receitas de panificação com fermento biológico) */}
+        {detectedYeast && baseBakersCalc && currentFlourGrams > 0 && (
+          <FermentationYeastPanel
+            enabled={dynamicYeastEnabled}
+            onToggleEnabled={setDynamicYeastEnabled}
+            hours={fermentationHours}
+            onChangeHours={setFermentationHours}
+            temperatureC={fermentationTempC}
+            onChangeTemperatureC={setFermentationTempC}
+            isEnrichedOverride={enrichedOverride}
+            onChangeEnrichedOverride={setEnrichedOverride}
+            autoDetectedEnriched={autoDetectedEnriched}
+            yeastType={detectedYeast.yeastType}
+            yeastName={detectedYeast.ingredient.name}
+            flourGrams={currentFlourGrams}
+            result={fermentationResult}
+          />
+        )}
       </div>
 
       {/* 2. Tabela de Fórmula de Panificação */}
@@ -231,35 +305,103 @@ export const BakersView: React.FC<BakersViewProps> = ({ recipes, initialRecipe, 
 
         <div className="divide-y divide-theme-strong/10">
           {calculatedIngredients.map((ing) => {
-            const isFlour = ing.category === 'flour_grain' || ing.name.toLowerCase().includes('farinha') || ing.name.toLowerCase().includes('polvilho');
+            const isFlour = CalculateFermentationYeastUseCase.isFlourIngredient(ing);
+            const isDynamicYeast = Boolean(
+              dynamicYeastEnabled &&
+                detectedYeast &&
+                fermentationResult &&
+                ing.id === detectedYeast.ingredient.id
+            );
+            const originalScaledIng = baseScaledIngredients.find((b) => b.id === ing.id);
+
             return (
-              <div key={ing.id} className={`py-2.5 sm:py-3 flex items-center justify-between gap-2 px-2 rounded-sm transition ${isFlour ? 'bg-theme-wheat/20 border-l-4 border-l-theme-wheat' : ''}`}>
+              <div
+                key={ing.id}
+                className={`py-2.5 sm:py-3 flex items-center justify-between gap-2 px-2 rounded-sm transition ${
+                  isFlour
+                    ? 'bg-theme-wheat/20 border-l-4 border-l-theme-wheat'
+                    : isDynamicYeast
+                    ? 'bg-theme-brand-subtle/50 border-l-4 border-l-theme-brand'
+                    : ''
+                }`}
+              >
                 <div className="min-w-0">
-                  <div className="flex items-center space-x-2">
-                    <span className="text-xs sm:text-sm font-bold font-serif text-theme-main truncate">{ing.name}</span>
+                  <div className="flex items-center flex-wrap gap-1.5">
+                    <span className="text-xs sm:text-sm font-bold font-serif text-theme-main truncate">
+                      {ing.name}
+                    </span>
                     {isFlour && (
                       <span className="text-[10px] px-2 py-0.5 rounded-sm bg-theme-wheat text-theme-strong font-bold font-serif shrink-0 shadow-sm border border-theme-strong/10">
                         Base 100%
                       </span>
                     )}
+                    {isDynamicYeast && fermentationResult && (
+                      <>
+                        <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-sm bg-theme-brand text-white font-bold font-serif shrink-0 shadow-sm">
+                          <Clock className="w-2.5 h-2.5 shrink-0" />
+                          <span>Dinâmico ({fermentationHours}h · {fermentationTempC} °C)</span>
+                        </span>
+                        {fermentationResult.isEnrichedDough && (
+                          <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-sm bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 font-semibold shrink-0">
+                            <Wheat className="w-2.5 h-2.5 shrink-0" />
+                            <span>Massa enriquecida</span>
+                          </span>
+                        )}
+                        {fermentationResult.warning && (
+                          <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-sm bg-amber-500/20 text-amber-900 dark:text-amber-200 border border-amber-500/40 font-bold shrink-0">
+                            <AlertTriangle className="w-2.5 h-2.5 shrink-0" />
+                            <span>
+                              {fermentationResult.equivalentDryPercentage > 2.0
+                                ? 'Teto > 2%'
+                                : 'Piso < 0,05%'}
+                            </span>
+                          </span>
+                        )}
+                      </>
+                    )}
                   </div>
+                  {isDynamicYeast && originalScaledIng && (
+                    <span className="text-[10px] text-theme-muted font-serif italic block mt-0.5">
+                      Receita fixa original: {originalScaledIng.amount} {originalScaledIng.unit}
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex items-center space-x-4 sm:space-x-6 shrink-0">
                   {/* Baker's % */}
-                  <div className="text-right w-14 sm:w-16">
-                    <span className="text-xs font-bold font-serif text-theme-muted">
-                      {ing.bakersPercentage ? `${ing.bakersPercentage}%` : '-'}
+                  <div className="text-right w-16 sm:w-20">
+                    <span
+                      className={`text-xs font-bold font-serif scale-number ${
+                        isDynamicYeast ? 'text-theme-brand' : 'text-theme-muted'
+                      }`}
+                    >
+                      {isDynamicYeast && fermentationResult
+                        ? formatBakersPercentDisplay(fermentationResult.bakersPercentage)
+                        : ing.bakersPercentage !== undefined
+                        ? `${ing.bakersPercentage}%`
+                        : '-'}
                     </span>
-                    <span className="text-[10px] text-theme-dim block leading-none font-serif italic">Baker %</span>
+                    <span className="text-[10px] text-theme-dim block leading-none font-serif italic">
+                      Baker %
+                    </span>
                   </div>
 
                   {/* Peso em gramas */}
                   <div className="text-right w-16 sm:w-20">
-                    <span className="text-sm sm:text-base font-bold font-serif text-theme-main">
-                      {ing.amount}
+                    <span
+                      className={`text-sm sm:text-base font-bold font-serif scale-number ${
+                        isDynamicYeast ? 'text-theme-brand' : 'text-theme-main'
+                      }`}
+                    >
+                      {isDynamicYeast && fermentationResult
+                        ? CalculateFermentationYeastUseCase.formatYeastGrams(
+                            fermentationResult.yeastGrams
+                          )
+                        : ing.amount}
                     </span>
-                    <span className="text-xs text-theme-dim ml-1 font-bold font-serif">{ing.unit}</span>
+                    <span className="text-xs text-theme-dim ml-1 font-bold font-serif">
+                      {ing.unit}
+                    </span>
                   </div>
                 </div>
               </div>
