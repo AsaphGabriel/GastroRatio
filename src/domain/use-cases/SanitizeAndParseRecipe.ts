@@ -4,6 +4,7 @@ import { Recipe, RecipeIngredient, UnitType, IngredientCategory } from '../schem
 import { ConvertUnitsUseCase } from './ConvertUnits.js';
 import { generateId } from '../../utils/id.js';
 import { CalculateBakersPercentageUseCase } from './CalculateBakersPercentage.js';
+import { isBasicStapleName, normalizeIngredientName } from '../constants/basic-staples.js';
 
 export interface ParseRecipeResult {
   recipe: Recipe;
@@ -54,43 +55,39 @@ function mapToUnitType(parsedUnit: string | null, parsedSymbol: string | null): 
 
 // Detectar categoria funcional e se é insumo da despensa básica
 function categorizeIngredient(name: string): { category: IngredientCategory; isStaple: boolean } {
-  const n = name.toLowerCase();
+  const n = normalizeIngredientName(name);
 
-  // Despensa básica universal
-  if (
-    n.includes('sal') ||
-    n.includes('óleo') ||
-    n.includes('azeite') ||
-    n.includes('alho') ||
-    n.includes('cebola') ||
-    n.includes('vinagre') ||
-    n.includes('açúcar') ||
-    n.includes('pimenta') ||
-    n.includes('orégano')
-  ) {
-    if (n.includes('óleo') || n.includes('azeite')) return { category: 'fat_oil', isStaple: true };
-    if (n.includes('açúcar')) return { category: 'sugar_sweetener', isStaple: true };
+  // Verifica primeiro a fonte única de verdade da despensa básica
+  if (isBasicStapleName(n)) {
+    if (n.includes('oleo') || n.includes('azeite')) return { category: 'fat_oil', isStaple: true };
+    if (n.includes('acucar')) return { category: 'sugar_sweetener', isStaple: true };
+    if (n.includes('agua') || n.includes('shoyu')) return { category: 'liquid', isStaple: true };
     return { category: 'staple_seasoning', isStaple: true };
   }
 
+  // Açúcares especiais e chocolates
+  if (n.includes('acucar') || n.includes('mel') || n.includes('cacau') || n.includes('achocolatado') || n.includes('chocolate') || n.includes('groselha')) {
+    return { category: 'sugar_sweetener', isStaple: false };
+  }
+
   // Farinhas e grãos
-  if (n.includes('farinha') || n.includes('polvilho') || n.includes('fubá') || n.includes('amido') || n.includes('aveia') || n.includes('arroz') || n.includes('feijão') || n.includes('macarrão')) {
+  if (n.includes('farinha') || n.includes('polvilho') || n.includes('fuba') || n.includes('amido') || n.includes('aveia') || n.includes('arroz') || n.includes('feijao') || n.includes('macarrao') || n.includes('biscoito') || n.includes('sagu')) {
     return { category: 'flour_grain', isStaple: false };
   }
 
   // Proteínas
-  if (n.includes('frango') || n.includes('carne') || n.includes('bife') || n.includes('ovo') || n.includes('peixe') || n.includes('calabresa') || n.includes('bacon') || n.includes('linguiça')) {
+  if (n.includes('frango') || n.includes('carne') || n.includes('bife') || n.includes('ovo') || n.includes('peixe') || n.includes('salmao') || n.includes('atum') || n.includes('calabresa') || n.includes('bacon') || n.includes('linguica') || n.includes('presunto')) {
     return { category: 'protein', isStaple: false };
   }
 
   // Laticínios
-  if (n.includes('queijo') || n.includes('mussarela') || n.includes('creme de leite') || n.includes('leite condensado') || n.includes('iogurte') || n.includes('requeijão') || n.includes('manteiga') || n.includes('margarina')) {
+  if (n.includes('queijo') || n.includes('mussarela') || n.includes('parmesao') || n.includes('creme de leite') || n.includes('leite condensado') || n.includes('iogurte') || n.includes('requeijao') || n.includes('cream cheese') || n.includes('manteiga') || n.includes('margarina')) {
     if (n.includes('manteiga') || n.includes('margarina')) return { category: 'fat_oil', isStaple: false };
     return { category: 'dairy', isStaple: false };
   }
 
   // Líquidos
-  if (n.includes('água') || n.includes('leite') || n.includes('suco') || n.includes('caldo')) {
+  if (n.includes('agua') || n.includes('leite') || n.includes('suco') || n.includes('caldo') || n.includes('vinho') || n.includes('vinagre')) {
     return { category: 'liquid', isStaple: false };
   }
 

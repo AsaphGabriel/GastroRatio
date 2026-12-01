@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Recipe, PantryItem } from '../domain/schemas/recipe.schema.js';
 import { FindRecipesByPantryUseCase } from '../domain/use-cases/FindRecipesByPantry.js';
+import { normalizeIngredientName } from '../domain/constants/basic-staples.js';
 import { db } from '../data/database.js';
 import {
   Check,
@@ -9,7 +10,8 @@ import {
   Clock,
   ChefHat,
   RotateCcw,
-  CheckCheck
+  CheckCheck,
+  Search
 } from 'lucide-react';
 
 interface PantryViewProps {
@@ -34,6 +36,7 @@ export const PantryView: React.FC<PantryViewProps> = ({
   onSelectAllPantry
 }) => {
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('all');
+  const [pantrySearch, setPantrySearch] = useState<string>('');
 
   // Ingredientes atualmente marcados como disponíveis na bancada
   const activeAvailableNames = useMemo(() => {
@@ -48,24 +51,37 @@ export const PantryView: React.FC<PantryViewProps> = ({
   const categories = [
     { id: 'all', label: 'Todos' },
     { id: 'protein', label: 'Proteínas' },
-    { id: 'vegetable', label: 'Vegetais' },
+    { id: 'vegetable', label: 'Vegetais & Frutas' },
     { id: 'dairy', label: 'Laticínios' },
     { id: 'flour_grain', label: 'Grãos & Farinhas' },
-    { id: 'staple_seasoning', label: 'Temperos & Básicos' },
+    { id: 'sugar_sweetener', label: 'Açúcares & Doces' },
+    { id: 'leavening', label: 'Fermentos' },
     { id: 'fat_oil', label: 'Gorduras & Óleos' },
-    { id: 'liquid', label: 'Líquidos' }
+    { id: 'liquid', label: 'Líquidos' },
+    { id: 'staple_seasoning', label: 'Temperos & Básicos' }
   ];
 
   const filteredPantryItems = useMemo(() => {
-    if (selectedCategoryFilter === 'all') return pantryItems;
-    return pantryItems.filter((i) => i.category === selectedCategoryFilter);
-  }, [pantryItems, selectedCategoryFilter]);
+    const query = normalizeIngredientName(pantrySearch);
+    return [...pantryItems]
+      .filter((item) => {
+        if (selectedCategoryFilter !== 'all' && item.category !== selectedCategoryFilter) {
+          return false;
+        }
+        if (query && !normalizeIngredientName(item.name).includes(query)) {
+          return false;
+        }
+        return true;
+      })
+      .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  }, [pantryItems, selectedCategoryFilter, pantrySearch]);
+
+  const hasAnySuggestion =
+    searchResults.readyToCook.length > 0 || searchResults.missingOneIngredient.length > 0;
 
   return (
     <div className="max-w-4xl mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-4 sm:space-y-6">
-
-
-      {/* 2. Bancada de Perecíveis (Chips com Lei de Fitts e Ações Rápidas) */}
+      {/* Bancada de Ingredientes (Chips com Lei de Fitts e Ações Rápidas) */}
       <section className="bg-theme-brand-subtle/50 border border-theme-subtle rounded-sm p-4 sm:p-5 space-y-4 shadow-sm transition-colors relative overflow-hidden notebook-paper">
         <div className="vichy-ribbon-thick absolute top-0 left-0 right-0 z-0" />
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-theme-subtle border-dashed relative z-10 mt-2">
@@ -75,7 +91,7 @@ export const PantryView: React.FC<PantryViewProps> = ({
               A Despensa
             </h2>
             <p className="text-[11px] sm:text-xs text-theme-muted mt-0.5 font-serif italic">
-              Selecione o que você tem nas prateleiras hoje:
+              Selecione o que você tem nas prateleiras hoje ({pantryItems.length} itens catalogados):
             </p>
           </div>
 
@@ -97,27 +113,40 @@ export const PantryView: React.FC<PantryViewProps> = ({
               </button>
             )}
 
-            {onSelectAllPantry && activeAvailableNames.length === 0 && (
+            {onSelectAllPantry && activeAvailableNames.length < pantryItems.length && (
               <button
                 type="button"
                 onClick={onSelectAllPantry}
                 className="text-xs font-bold font-serif px-2.5 py-1 rounded-sm bg-theme-card-subtle hover:bg-theme-card border border-theme-subtle text-theme-muted flex items-center transition touch-target touch-press"
-                title="Marcar todos os itens comuns para teste rápido"
+                title="Marcar todos os itens da despensa"
               >
                 <CheckCheck className="w-3 h-3 mr-1" strokeWidth={1.75} />
-                Preencher
+                Marcar Tudo
               </button>
             )}
           </div>
         </div>
 
-        {/* Filtros de Categoria em Scroll Suave */}
+        {/* Busca rápida na despensa (NFD sem acento) */}
+        <div className="relative z-10">
+          <Search className="w-4 h-4 text-theme-dim absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={pantrySearch}
+            onChange={(e) => setPantrySearch(e.target.value)}
+            placeholder="Filtrar ingrediente na despensa (ex: acucar, fermento, leite condensado, salmao)..."
+            className="w-full bg-theme-card border border-theme-subtle rounded-sm pl-9 pr-3 py-2 text-xs text-theme-main placeholder:text-theme-dim focus:outline-none focus:border-theme-brand transition"
+          />
+        </div>
+
+        {/* Filtros de Categoria em Scroll Suave (todas as 9 categorias) */}
         <div className="flex space-x-2 overflow-x-auto pb-2 no-scrollbar relative z-10">
           {categories.map((cat) => (
             <button
               key={cat.id}
+              type="button"
               onClick={() => setSelectedCategoryFilter(cat.id)}
-              className={`shrink-0 text-sm px-3.5 py-1.5 rounded-sm border transition whitespace-nowrap font-serif touch-target touch-press ${
+              className={`shrink-0 text-xs sm:text-sm px-3.5 py-1.5 rounded-sm border transition whitespace-nowrap font-serif touch-target touch-press ${
                 selectedCategoryFilter === cat.id
                   ? 'bg-theme-brand text-white border-theme-brand shadow-sm font-bold'
                   : 'bg-theme-card-subtle text-theme-muted hover:text-theme-main border-theme-subtle'
@@ -130,49 +159,58 @@ export const PantryView: React.FC<PantryViewProps> = ({
 
         {/* Grade de Chips de Toque Amplo (max-h contido com scroll interno) */}
         <div className="max-h-[52vh] overflow-y-auto pr-1 relative z-10">
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 sm:gap-2.5">
-            {filteredPantryItems.map((item) => {
-              const isChecked = item.inStock;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => onTogglePantryItem(item)}
-                  className={`flex items-center justify-between p-2.5 sm:p-3 rounded-sm border text-left transition select-none touch-target touch-press relative overflow-hidden ${
-                    isChecked
-                      ? 'bg-theme-brand/25 dark:bg-theme-brand/40 border-2 border-dotted border-theme-brand shadow-md transform rotate-1'
-                      : 'bg-theme-card border-theme-subtle border-dashed font-serif text-theme-main font-semibold hover:bg-theme-card-hover shadow-sm'
-                  }`}
-                >
-                  <span className={`text-sm truncate mr-1.5 z-10 font-serif font-black ${
-                    isChecked ? 'text-[#30050a] dark:text-[#f8f2eb]' : 'text-theme-main'
-                  }`}>
-                    {item.name}
-                  </span>
-                  {isChecked && (
-                    <div className="absolute -right-2 -bottom-2 text-theme-brand/10 pointer-events-none">
-                      <ChefHat className="w-10 h-10 rotate-[-20deg]" />
-                    </div>
-                  )}
-                  <div
-                    className={`w-5 h-5 rounded-sm flex items-center justify-center shrink-0 border transition z-10 ${
+          {filteredPantryItems.length === 0 ? (
+            <div className="py-6 text-center text-xs text-theme-muted font-serif">
+              Nenhum ingrediente encontrado para o filtro atual.
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 sm:gap-2.5">
+              {filteredPantryItems.map((item) => {
+                const isChecked = item.inStock;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => onTogglePantryItem(item)}
+                    className={`flex items-center justify-between p-2.5 sm:p-3 rounded-sm border text-left transition select-none touch-target touch-press relative overflow-hidden ${
                       isChecked
-                        ? 'bg-theme-brand border-theme-brand text-white'
-                        : 'border-theme-strong bg-theme-card-subtle'
+                        ? 'bg-theme-brand/25 dark:bg-theme-brand/40 border-2 border-dotted border-theme-brand shadow-md transform rotate-1'
+                        : 'bg-theme-card border-theme-subtle border-dashed font-serif text-theme-main font-semibold hover:bg-theme-card-hover shadow-sm'
                     }`}
                   >
-                    {isChecked && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+                    <span
+                      className={`text-sm truncate mr-1.5 z-10 font-serif font-black ${
+                        isChecked ? 'text-[#30050a] dark:text-[#f8f2eb]' : 'text-theme-main'
+                      }`}
+                    >
+                      {item.name}
+                    </span>
+                    {isChecked && (
+                      <div className="absolute -right-2 -bottom-2 text-theme-brand/10 pointer-events-none">
+                        <ChefHat className="w-10 h-10 rotate-[-20deg]" />
+                      </div>
+                    )}
+                    <div
+                      className={`w-5 h-5 rounded-sm flex items-center justify-center shrink-0 border transition z-10 ${
+                        isChecked
+                          ? 'bg-theme-brand border-theme-brand text-white'
+                          : 'border-theme-strong bg-theme-card-subtle'
+                      }`}
+                    >
+                      {isChecked && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
-        {/* Toggle de Ingredientes Básicos — rodapé discreto */}
+        {/* Toggle de Ingredientes Básicos: rodapé discreto alinhado à fonte única de verdade */}
         <div className="pt-2 border-t border-theme-subtle border-dashed flex items-center justify-between gap-3 relative z-10">
           <div className="min-w-0">
             <p className="text-[11px] sm:text-xs text-theme-muted leading-snug font-serif">
-              <span className="font-semibold text-theme-main">Assumir itens básicos</span> — sal, óleo, alho, cebola, açúcar e vinagre sempre disponíveis
+              <span className="font-semibold text-theme-main">Assumir itens básicos:</span> sal, água, óleo, azeite, açúcar, vinagre, alho, cebola, pimenta-do-reino, orégano, páprica e shoyu sempre disponíveis
             </p>
           </div>
           <label className="relative inline-flex items-center cursor-pointer shrink-0 touch-target" title="Alternar premissa da despensa básica">
@@ -191,7 +229,7 @@ export const PantryView: React.FC<PantryViewProps> = ({
         </div>
       </section>
 
-      {/* 3. Resultados em Tempo Real: Sugestões Culinárias */}
+      {/* Resultados em Tempo Real: Sugestões Culinárias */}
       <section className="space-y-3 sm:space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h2 className="text-sm sm:text-base font-bold text-theme-main flex items-center font-serif">
@@ -203,15 +241,15 @@ export const PantryView: React.FC<PantryViewProps> = ({
           </span>
         </div>
 
-        {/* Estado Vazio: Nenhuma seleção feita */}
-        {activeAvailableNames.length === 0 ? (
+        {/* Estado Vazio: apenas quando nenhum item está selecionado e não há sugestões prontas ou quase prontas */}
+        {activeAvailableNames.length === 0 && !hasAnySuggestion ? (
           <div className="bg-theme-card border border-dashed border-theme-strong rounded-sm p-6 sm:p-8 text-center space-y-2 shadow-sm notebook-paper">
             <div className="w-12 h-12 rounded-full bg-theme-brand/10 text-theme-brand flex items-center justify-center mx-auto border border-theme-brand/20">
               <ChefHat className="w-6 h-6" />
             </div>
             <h3 className="text-sm font-bold text-theme-main font-serif">Despensa Vazia! O que você tem na cozinha?</h3>
             <p className="text-xs text-theme-muted max-w-md mx-auto leading-relaxed">
-              Marque os ingredientes nas prateleiras acima (ex: <strong>Ovos</strong>, <strong>Tomate</strong>, <strong>Farinha de trigo</strong>) para encontrar receitas deliciosas que você pode preparar sem sair de casa.
+              Marque os ingredientes nas prateleiras acima (ex: <strong>Ovos</strong>, <strong>Tomate</strong>, <strong>Farinha de Trigo</strong>) para encontrar receitas que você pode preparar agora.
             </p>
           </div>
         ) : searchResults.readyToCook.length > 0 ? (
@@ -242,6 +280,7 @@ export const PantryView: React.FC<PantryViewProps> = ({
                     Rendimento: <strong>{recipe.baseYield}</strong> {recipe.yieldUnit}
                   </span>
                   <button
+                    type="button"
                     onClick={() => onSelectRecipeForScale(recipe)}
                     className="bg-theme-brand hover:bg-theme-brand-dark text-white px-3.5 py-2 rounded-sm text-xs font-bold shadow-sm transition touch-target touch-press flex items-center font-serif"
                   >
@@ -259,7 +298,7 @@ export const PantryView: React.FC<PantryViewProps> = ({
           </div>
         )}
 
-        {/* 4. Receitas onde falta apenas 1 ingrediente */}
+        {/* Receitas onde falta apenas 1 ingrediente */}
         {searchResults.missingOneIngredient.length > 0 && (
           <div className="space-y-3 pt-2">
             <h3 className="text-xs sm:text-sm font-bold text-theme-brand flex items-center font-serif">
@@ -292,8 +331,12 @@ export const PantryView: React.FC<PantryViewProps> = ({
 
                     <div className="flex items-center justify-between pt-2 border-t border-theme-subtle relative z-10 pl-2">
                       <button
+                        type="button"
                         onClick={async () => {
-                          const existing = pantryItems.find((p) => p.name.toLowerCase() === missing.name.toLowerCase());
+                          const targetNorm = normalizeIngredientName(missing.name);
+                          const existing = pantryItems.find(
+                            (p) => normalizeIngredientName(p.name) === targetNorm
+                          );
                           if (existing) {
                             onTogglePantryItem(existing);
                           } else {
@@ -306,6 +349,7 @@ export const PantryView: React.FC<PantryViewProps> = ({
                       </button>
 
                       <button
+                        type="button"
                         onClick={() => onSelectRecipeForScale(recipe)}
                         className="text-xs text-theme-muted hover:text-theme-main font-semibold underline font-serif"
                       >

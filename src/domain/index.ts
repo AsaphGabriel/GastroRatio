@@ -4,6 +4,7 @@ export * from './value-objects/Milliliters.js';
 export * from './value-objects/Density.js';
 export * from './value-objects/BakersPercentage.js';
 export * from './constants/density-table.js';
+export * from './constants/basic-staples.js';
 export * from './use-cases/ConvertUnits.js';
 export * from './use-cases/CalculateBakersPercentage.js';
 export * from './use-cases/CalculateFermentationYeast.js';
