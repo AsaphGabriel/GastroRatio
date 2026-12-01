@@ -3,9 +3,9 @@ import React from 'react';
 export const VintageCartoucheFrame: React.FC<{ children: React.ReactNode, className?: string }> = ({ children, className = '' }) => {
   return (
     <div className={`relative inline-flex p-1 ${className}`}>
-      {/* SVG Escalável simulando a estética Pâtisserie de Vó */}
+      {/* SVG Escalável simulando a estética Pâtisserie de Vó (fundo transparente, apenas moldura dupla) */}
       <svg
-        className="absolute inset-0 w-full h-full drop-shadow-md pointer-events-none"
+        className="absolute inset-0 w-full h-full pointer-events-none"
         preserveAspectRatio="none"
         viewBox="0 0 100 100"
         xmlns="http://www.w3.org/2000/svg"
@@ -20,8 +20,8 @@ export const VintageCartoucheFrame: React.FC<{ children: React.ReactNode, classN
              A 4,4 0 0,0 0,96 
              L 0,4 
              A 4,4 0 0,0 4,0 Z"
-          fill="#fdfbf7"
-          stroke="#6b2830"
+          fill="none"
+          stroke="var(--brand-main)"
           strokeWidth="1.5"
           vectorEffect="non-scaling-stroke"
         />
@@ -36,7 +36,7 @@ export const VintageCartoucheFrame: React.FC<{ children: React.ReactNode, classN
              L 2.5,4 
              A 1.5,1.5 0 0,0 4,2.5 Z"
           fill="none"
-          stroke="#6b2830"
+          stroke="var(--brand-main)"
           strokeWidth="0.5"
           vectorEffect="non-scaling-stroke"
         />

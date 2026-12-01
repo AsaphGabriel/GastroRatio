@@ -76,6 +76,7 @@ export class GastroRatioDatabase extends Dexie {
         await this.settings.put({ key: 'pantry_clean_default_v3', value: true });
         await this.settings.put({ key: 'pantry_category_fix_v4', value: true });
         await this.settings.put({ key: 'seed_pizza_60_v5', value: true });
+        await this.settings.put({ key: 'seed_pizza_60_steps_v6', value: true });
       } else {
         // Migração: limpar seleções prévias indesejadas em bancos locais existentes
         const isCleaned = await this.settings.get('pantry_clean_default_v3');
@@ -125,6 +126,22 @@ export class GastroRatioDatabase extends Dexie {
             }
           }
           await this.settings.put({ key: 'seed_pizza_60_v5', value: true });
+        }
+
+        // Migração: atualizar modo de preparo genérico da Massa de Pizza de Forno (rec-26)
+        const hasPizzaStepsV6 = await this.settings.get('seed_pizza_60_steps_v6');
+        if (!hasPizzaStepsV6) {
+          const pizzaSeed = SEED_CANONICAL_RECIPES.find(r => r.id === 'rec-26');
+          if (pizzaSeed) {
+            const existing = await this.recipes.get('rec-26');
+            if (existing) {
+              await this.recipes.update('rec-26', {
+                description: pizzaSeed.description,
+                steps: pizzaSeed.steps
+              });
+            }
+          }
+          await this.settings.put({ key: 'seed_pizza_60_steps_v6', value: true });
         }
       }
     });

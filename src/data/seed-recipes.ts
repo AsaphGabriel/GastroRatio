@@ -629,7 +629,7 @@ export const SEED_CANONICAL_RECIPES: Recipe[] = [
   {
     id: 'rec-26',
     title: 'Massa de Pizza de Forno (Hidratação 60%)',
-    description: 'Massa clássica de pizza com 60% de hidratação, opção de sova manual ou batedeira planetária (máx. 500 g/leva) e fermentação rápida ou longa.',
+    description: 'Massa clássica de pizza com 60% de hidratação, preparada à mão ou com apoio de batedeira planetária, compatível com fermentação rápida ou longa.',
     baseYield: 2,
     yieldUnit: 'discos médios (~410 g)',
     prepTimeMinutes: 20,
@@ -643,11 +643,11 @@ export const SEED_CANONICAL_RECIPES: Recipe[] = [
       { id: 'ing-26-5', name: 'Fermento Biológico Seco', amount: 3, unit: 'g', isStaple: false, category: 'leavening', bakersPercentage: 0.6 }
     ],
     steps: [
-      'Misture a água e o fermento na tigela. Para fermentação rápida (~2h30), suba o fermento para 8 a 10 g por 500 g de farinha, use água morna (32 a 35 °C) e adicione 5 g de açúcar.',
-      'Sova na planetária (Mondial): faça no máximo 500 g de farinha por leva usando o batedor gancho. Misture na velocidade 1 (1 a 2 min), junte o azeite e sove na velocidade 2 a 3 por 6 a 8 min até limpar a tigela. (Na mão: sove 10 a 15 min).',
-      '1ª fermentação em bloco: unte a tigela com um fio de azeite, cubra bem com plástico (nunca pano direto) e deixe dobrar de volume em local sem vento (~1h10 na rápida, ~2h a 4h na ambiente ou 24h na geladeira).',
-      'Divida em 2 porções (~410 g cada), boleie fechando o fundo e deixe descansar cobertas com plástico por 40 min (rápida) a 2h (ambiente) para o glúten relaxar. Não sove novamente após fermentar.',
-      'Pré-aqueça o forno na temperatura máxima (250 °C+) por 20 min. Abra sobre farinha ou fubá empurrando o ar para as bordas, recheie e asse por 10 a 15 min até dourar.'
+      'Misture a farinha, o sal e o fermento em uma tigela grande. Acrescente a água aos poucos (use o calculador dinâmico de fermento acima para ajustar a quantidade conforme o tempo e a temperatura) e misture até hidratar toda a farinha. Deixe descansar 15 minutos coberta para a farinha absorver a água e facilitar a sova.',
+      'Junte o azeite e sove à mão sobre a bancada por 8 a 10 minutos até a massa ficar lisa e elástica. Se usar batedeira planetária doméstica com gancho, trabalhe sempre em velocidade baixa (1 a 2) por cerca de 5 minutos, pausando para soltar a massa do gancho se ela começar a girar inteira sem dobrar, e finalize com 2 a 3 minutos de sova manual na bancada.',
+      'Primeira fermentação em bloco: forme uma bola, unte levemente a tigela com azeite, cubra bem com plástico ou tampa (evite pano direto para não ressecar) e deixe dobrar de volume conforme o tempo escolhido (cerca de 2h a 5h em temperatura ambiente ou 24h na geladeira).',
+      'Divida a massa em 2 porções iguais (~410 g cada), boleie puxando as bordas para baixo até criar tensão na superfície e deixe descansar cobertas por 40 minutos a 2 horas para o glúten relaxar antes de abrir. Não sove novamente após fermentar.',
+      'Pré-aqueça o forno na temperatura máxima (250 °C ou mais) por pelo menos 20 minutos. Abra cada disco com as mãos sobre farinha ou fubá empurrando o ar do centro para a borda, recheie e asse por 10 a 15 minutos até a borda dourar.'
     ],
     tags: ['pizza', 'massa', 'panificação', 'forno']
   }
