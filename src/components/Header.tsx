@@ -111,58 +111,55 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       {/* Barra de Navegação Responsiva — Abas Físicas de Fichário */}
-      <nav className="max-w-4xl mx-auto mt-4 flex overflow-x-auto gap-1 border-b-2 border-theme-strong relative z-10 px-1 sm:px-2 scrollbar-hide font-serif">
+      <nav className="max-w-4xl mx-auto mt-4 flex items-end gap-1 border-b-2 border-theme-strong relative z-10 px-0.5 sm:px-2 font-serif">
         <button
           onClick={() => setActiveTab('catalog')}
-          className={`flex items-center justify-center py-2.5 px-3 sm:px-5 rounded-t-xl text-xs sm:text-sm font-semibold transition touch-target touch-press border-t border-l border-r relative ${
+          className={`flex items-center justify-center py-2.5 px-2.5 sm:px-5 rounded-t-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition touch-target touch-press border-t border-l border-r relative ${
             activeTab === 'catalog'
-              ? 'bg-theme-app text-theme-main border-theme-strong shadow-sm z-20 font-bold'
+              ? 'bg-theme-app text-theme-main border-theme-strong shadow-sm z-20 font-bold -mb-[2px] border-b-2 border-b-[var(--bg-app)]'
               : 'bg-theme-card-subtle text-theme-muted border-theme-subtle hover:bg-theme-card hover:text-theme-main z-0'
           }`}
-          style={{ marginBottom: activeTab === 'catalog' ? '-2px' : '0', borderBottomColor: activeTab === 'catalog' ? 'var(--bg-app)' : 'var(--border-strong)' }}
         >
-          <BookOpen className="w-4 h-4 mr-1.5 sm:mr-2 shrink-0" strokeWidth={1.75} />
+          <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4 mr-1 sm:mr-2 shrink-0" strokeWidth={1.75} />
           <span>Receitas</span>
         </button>
 
         <button
           onClick={() => setActiveTab('pantry')}
-          className={`flex items-center justify-center py-2.5 px-3 sm:px-5 rounded-t-xl text-xs sm:text-sm font-semibold transition touch-target touch-press border-t border-l border-r relative ${
+          className={`flex items-center justify-center py-2.5 px-2.5 sm:px-5 rounded-t-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition touch-target touch-press border-t border-l border-r relative ${
             activeTab === 'pantry'
-              ? 'bg-theme-app text-theme-main border-theme-strong shadow-sm z-20 font-bold'
+              ? 'bg-theme-app text-theme-main border-theme-strong shadow-sm z-20 font-bold -mb-[2px] border-b-2 border-b-[var(--bg-app)]'
               : 'bg-theme-card-subtle text-theme-muted border-theme-subtle hover:bg-theme-card hover:text-theme-main z-0'
           }`}
-          style={{ marginBottom: activeTab === 'pantry' ? '-2px' : '0', borderBottomColor: activeTab === 'pantry' ? 'var(--bg-app)' : 'var(--border-strong)' }}
         >
-          <UtensilsCrossed className="w-4 h-4 mr-1.5 sm:mr-2 shrink-0" strokeWidth={1.75} />
+          <UtensilsCrossed className="w-3.5 h-3.5 sm:w-4 sm:h-4 mr-1 sm:mr-2 shrink-0" strokeWidth={1.75} />
           <span>Despensa</span>
         </button>
 
         <button
           onClick={() => setActiveTab('scale')}
-          className={`flex items-center justify-center py-2.5 px-3 sm:px-5 rounded-t-xl text-xs sm:text-sm font-semibold transition touch-target touch-press border-t border-l border-r relative ${
+          className={`flex items-center justify-center py-2.5 px-2.5 sm:px-5 rounded-t-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition touch-target touch-press border-t border-l border-r relative ${
             activeTab === 'scale'
-              ? 'bg-theme-app text-theme-main border-theme-strong shadow-sm z-20 font-bold'
+              ? 'bg-theme-app text-theme-main border-theme-strong shadow-sm z-20 font-bold -mb-[2px] border-b-2 border-b-[var(--bg-app)]'
               : 'bg-theme-card-subtle text-theme-muted border-theme-subtle hover:bg-theme-card hover:text-theme-main z-0'
           }`}
-          style={{ marginBottom: activeTab === 'scale' ? '-2px' : '0', borderBottomColor: activeTab === 'scale' ? 'var(--bg-app)' : 'var(--border-strong)' }}
           title="Modo Cozinha — pese e acompanhe o preparo"
         >
-          <ChefHat className="w-4 h-4 mr-1.5 sm:mr-2 shrink-0" strokeWidth={1.75} />
+          <ChefHat className="w-3.5 h-3.5 sm:w-4 sm:h-4 mr-1 sm:mr-2 shrink-0" strokeWidth={1.75} />
           <span>Cozinha</span>
         </button>
 
         <button
           onClick={() => setActiveTab('settings')}
-          className={`flex items-center justify-center py-2.5 px-3 sm:px-5 rounded-t-xl text-xs sm:text-sm font-semibold transition touch-target touch-press border-t border-l border-r relative ml-auto ${
+          className={`flex items-center justify-center py-2.5 px-2.5 sm:px-5 rounded-t-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition touch-target touch-press border-t border-l border-r relative ml-auto ${
             activeTab === 'settings'
-              ? 'bg-theme-app text-theme-main border-theme-strong shadow-sm z-20 font-bold'
+              ? 'bg-theme-app text-theme-main border-theme-strong shadow-sm z-20 font-bold -mb-[2px] border-b-2 border-b-[var(--bg-app)]'
               : 'bg-theme-card-subtle text-theme-muted border-theme-subtle hover:bg-theme-card hover:text-theme-main z-0'
           }`}
-          style={{ marginBottom: activeTab === 'settings' ? '-2px' : '0', borderBottomColor: activeTab === 'settings' ? 'var(--bg-app)' : 'var(--border-strong)' }}
           title="Configurações & Backup"
+          aria-label="Ajustes"
         >
-          <Settings className="w-4 h-4 mr-1.5 sm:mr-2 shrink-0" strokeWidth={1.75} />
+          <Settings className="w-4 h-4 sm:mr-2 shrink-0" strokeWidth={1.75} />
           <span className="hidden sm:inline">Ajustes</span>
         </button>
       </nav>
